@@ -3,8 +3,8 @@ pragma solidity ^0.8.24;
 
 import {Script, console2} from "forge-std/Script.sol";
 import {HookMiner} from "v4-periphery/test/shared/HookMiner.sol";
-import {Hooks} from "v4-core/libraries/Hooks.sol";
-import {IPoolManager} from "v4-core/interfaces/IPoolManager.sol";
+import {Hooks} from "v4-core/src/libraries/Hooks.sol";
+import {IPoolManager} from "v4-core/src/interfaces/IPoolManager.sol";
 import {Flow} from "../src/Flow.sol";
 
 /// @notice Mines a salt so Flow deploys at an address whose flags match its permissions, then
