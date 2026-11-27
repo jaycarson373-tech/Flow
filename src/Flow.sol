@@ -13,6 +13,7 @@ import {PoolId, PoolIdLibrary} from "v4-core/src/types/PoolId.sol";
 import {Currency} from "v4-core/src/types/Currency.sol";
 import {SwapParams, ModifyLiquidityParams} from "v4-core/src/types/PoolOperation.sol";
 import {BeforeSwapDelta, toBeforeSwapDelta} from "v4-core/src/types/BeforeSwapDelta.sol";
+import {IUnlockCallback} from "v4-core/src/interfaces/callback/IUnlockCallback.sol";
 
 /// @title Flow
 /// @notice A "PropAMM" Uniswap v4 hook: a market maker posts a fresh quote every block and every
@@ -23,7 +24,7 @@ import {BeforeSwapDelta, toBeforeSwapDelta} from "v4-core/src/types/BeforeSwapDe
 ///         the PoolManager and `settle`s the output currency from its own inventory, returning a
 ///         BeforeSwapDelta that zeroes out the pool's native curve. Pricing, freshness, size and
 ///         inventory are all enforced in `beforeSwap`. Prices are raw token1-per-token0 scaled 1e18.
-contract Flow is BaseHook, IFlow {
+contract Flow is BaseHook, IFlow, IUnlockCallback {
     using PoolIdLibrary for PoolKey;
     using CurrencySettler for Currency;
 
@@ -109,11 +110,12 @@ contract Flow is BaseHook, IFlow {
         if (maxIn != 0 && amountIn > maxIn) revert SwapTooLarge();
 
         uint256 amountOut = _amountOut(q, params.zeroForOne, amountIn);
-        if (_balanceOf(output) < amountOut) revert InsufficientInventory();
+        // inventory is held as ERC-6909 claims in the PoolManager (v4 flash accounting)
+        if (poolManager.balanceOf(address(this), output.toId()) < amountOut) revert InsufficientInventory();
 
-        // Flow is the counterparty: take the input, pay the output from inventory.
-        poolManager.take(input, address(this), amountIn);
-        output.settle(poolManager, address(this), amountOut, false);
+        // Flow is the counterparty: take the input as claims, pay the output by burning claims.
+        input.take(poolManager, address(this), amountIn, true);
+        output.settle(poolManager, address(this), amountOut, true);
 
         emit Filled(id, params.zeroForOne, amountIn, amountOut);
 
@@ -183,20 +185,39 @@ contract Flow is BaseHook, IFlow {
         return _quotes[id];
     }
 
-    /// @notice Market maker funds the hook's inventory (approve this contract first).
+    /// @notice Market maker funds inventory: real tokens are pulled in and held as ERC-6909 claims.
+    ///         Approve this contract for `currency` first.
     function deposit(Currency currency, uint256 amount) external onlyMarketMaker nonReentrant {
-        address token = _tokenOf(currency);
-        require(token != address(0), "Flow: native deposit via receive");
-        IERC20Minimal(token).transferFrom(msg.sender, address(this), amount);
+        poolManager.unlock(abi.encode(Op.Deposit, currency, amount, msg.sender));
         emit Deposited(currency, amount);
     }
 
+    /// @notice Withdraw inventory back to `to` as real tokens (burns the hook's claims).
     function withdraw(Currency currency, uint256 amount, address to) external onlyMarketMaker nonReentrant {
         if (to == address(0)) revert ZeroAddress();
-        address token = _tokenOf(currency);
-        require(token != address(0), "Flow: use withdrawNative");
-        IERC20Minimal(token).transfer(to, amount);
+        poolManager.unlock(abi.encode(Op.Withdraw, currency, amount, to));
         emit Withdrawn(currency, to, amount);
+    }
+
+    enum Op { Deposit, Withdraw }
+
+    function unlockCallback(bytes calldata data) external override returns (bytes memory) {
+        if (msg.sender != address(poolManager)) revert NotPoolManager();
+        (Op op, Currency currency, uint256 amount, address who) =
+            abi.decode(data, (Op, Currency, uint256, address));
+        if (op == Op.Deposit) {
+            currency.settle(poolManager, who, amount, false);          // who pays real tokens into the PM
+            currency.take(poolManager, address(this), amount, true);   // mint claims to the hook
+        } else {
+            currency.settle(poolManager, address(this), amount, true); // burn the hook's claims
+            currency.take(poolManager, who, amount, false);            // PM sends real tokens to `who`
+        }
+        return "";
+    }
+
+    /// @notice Inventory the hook holds for a currency (as ERC-6909 claims).
+    function inventoryOf(Currency currency) external view returns (uint256) {
+        return poolManager.balanceOf(address(this), currency.toId());
     }
 
     // --- owner controls ------------------------------------------------------
@@ -224,14 +245,6 @@ contract Flow is BaseHook, IFlow {
     // --- helpers -------------------------------------------------------------
     function _tokenOf(Currency c) internal pure returns (address) {
         return Currency.unwrap(c);
-    }
-
-    function _balanceOf(Currency c) internal view returns (uint256) {
-        address token = Currency.unwrap(c);
-        if (token == address(0)) return address(this).balance;
-        (bool ok, bytes memory data) =
-            token.staticcall(abi.encodeWithSignature("balanceOf(address)", address(this)));
-        return ok ? abi.decode(data, (uint256)) : 0;
     }
 
     receive() external payable {}
