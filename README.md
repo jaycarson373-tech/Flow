@@ -1,5 +1,7 @@
 # Flow
 
+[![test](https://github.com/jaycarson373-tech/Flow/actions/workflows/test.yml/badge.svg)](https://github.com/jaycarson373-tech/Flow/actions/workflows/test.yml)
+
 A **per-block market-maker-quoted AMM**, built as a Uniswap v4 hook.
 
 Passive AMMs price off stale reserves, so they constantly leak value to arbitrageurs when the real
@@ -59,18 +61,26 @@ forge script script/DeployFlow.s.sol --rpc-url $RPC --broadcast
 
 Then initialize a pool with Flow as the hook, have the market maker `deposit` inventory and `setQuote`.
 
-## Status — NOT mainnet ready yet
+## Status
 
-This repo is a complete, type-correct implementation (it compiles against Uniswap v4-core and ships a
-full Foundry test suite), but it **has not been audited and has not been run through CI in the
-environment it was written in.** A hook that custodies the market maker's inventory and prices every
-swap is high-stakes code. Before it touches mainnet liquidity:
+`forge test` runs in CI on every push (`.github/workflows/test.yml`) — **12/12 passing** on Foundry
+1.10.1 against Uniswap v4-core: quote pricing (both directions), preview-matches-fill, and every
+guard (stale quote, exact-output rejected, disabled, paused, per-swap size cap, no public liquidity,
+owner/market-maker access control).
 
-1. **`forge test` green** — run the suite and add property/fuzz tests for the pricing and inventory math.
-2. **Testnet** — deploy, wire a quoting bot that posts every block, and trade it under load.
-3. **Audit** — a professional review of the custom-curve settlement, the decimals assumption in
-   `price` (it is raw-unit, so a quoting bot must scale for token decimals), freshness bounds,
-   reentrancy, and inventory-drain / griefing paths.
+Inventory is held as **ERC-6909 claims** inside the PoolManager (v4 flash accounting). `deposit` and
+`withdraw` convert real tokens to/from claims through the unlock callback; swaps take the input as
+claims and pay the output by burning claims. (An earlier real-token settlement reverted on every
+swap because the PoolManager holds no balance at `beforeSwap` time — the test run caught it.)
+
+**Still not safe for mainnet funds without an audit.** Green tests are necessary, not sufficient, for
+a hook that custodies inventory and prices every swap. Before mainnet:
+
+1. **More tests** — add fuzz/invariant tests for the pricing and inventory math and multi-swap sequences.
+2. **Testnet** — deploy, run a bot that quotes every block, trade it under load.
+3. **Audit** — a professional review of the custom-curve settlement, the raw-unit `price` decimals
+   assumption (a quoting bot must scale for token decimals), freshness bounds, and inventory-drain /
+   griefing paths.
 
 Do not put real funds on an unaudited AMM hook.
 
