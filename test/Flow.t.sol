@@ -20,7 +20,6 @@ import {IFlow} from "../src/interfaces/IFlow.sol";
 
 contract FlowTest is Test, Deployers {
     Flow flow;
-    PoolKey key;
     PoolId id;
     address owner = address(0xA11CE);
     address mm = address(0xBEEF);
