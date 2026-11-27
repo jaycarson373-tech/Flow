@@ -12,7 +12,7 @@ import {SwapParams, ModifyLiquidityParams} from "v4-core/src/types/PoolOperation
 import {Hooks} from "v4-core/src/libraries/Hooks.sol";
 import {IHooks} from "v4-core/src/interfaces/IHooks.sol";
 import {TickMath} from "v4-core/src/libraries/TickMath.sol";
-import {HookMiner} from "v4-periphery/test/shared/HookMiner.sol";
+import {HookMiner} from "./utils/HookMiner.sol";
 import {IERC20Minimal} from "v4-core/src/interfaces/external/IERC20Minimal.sol";
 
 import {Flow} from "../src/Flow.sol";
