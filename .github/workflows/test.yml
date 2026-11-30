@@ -13,6 +13,6 @@ jobs:
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@v1
       - name: forge build
-        run: forge build --sizes
+        run: forge build --sizes && forge build testnet/ModeratoDesk.sol lib/v4-core/src/test/TestERC20.sol
       - name: forge test
         run: forge test -vvv

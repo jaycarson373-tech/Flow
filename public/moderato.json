@@ -25,6 +25,13 @@
     "deskSwap": {
       "hash": "0x113683053f8f5f0ff7f8a75f96d964cc7252fb623dcfcd3d7f151e192b232bf4",
       "walletMatched": true
+    },
+    "browserDeskSwap": {
+      "hash": "0x2a346697ed90d2f2a551c038c0e477832fdc96f6e8a4b31854fc877d439bb978",
+      "amountIn": "1000000000000000000",
+      "amountOut": "497500000000000000",
+      "direction": "B to A",
+      "walletMatched": true
     }
   }
 }
