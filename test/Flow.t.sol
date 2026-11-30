@@ -72,6 +72,27 @@ contract FlowTest is Test, Deployers {
         assertEq(out, preview);
     }
 
+    function testFuzz_roundTripConservesClaimInventory(uint96 rawAmount, uint16 rawSpread) public {
+        uint256 input = bound(uint256(rawAmount), 1 ether, 10_000 ether);
+        uint32 spread = uint32(bound(uint256(rawSpread), 0, 9999));
+        vm.prank(mm);
+        flow.setQuote(key, 2 * WAD, spread, 0, 0);
+
+        uint256 inventory0 = flow.inventoryOf(currency0);
+        uint256 inventory1 = flow.inventoryOf(currency1);
+        uint256 expected1 = input * 2 * (10000 - spread) / 10000;
+        uint256 received1 = _swap(true, -int256(input));
+        assertEq(received1, expected1);
+        assertEq(flow.inventoryOf(currency0), inventory0 + input);
+        assertEq(flow.inventoryOf(currency1), inventory1 - received1);
+
+        uint256 received0 = _swap(false, -int256(received1));
+        assertEq(received0, (received1 / 2) * (10000 - spread) / 10000);
+        assertLe(received0, input);
+        assertEq(flow.inventoryOf(currency0), inventory0 + input - received0);
+        assertEq(flow.inventoryOf(currency1), inventory1);
+    }
+
     function test_other_direction() public {
         uint256 out = _swap(false, -2 ether);           // sell 2 token1 -> ~1 token0 - spread
         assertApproxEqAbs(out, 1 ether * 9950 / 10000, 1e9);
