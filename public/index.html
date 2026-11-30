@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f1e7"><title>Flow — Block quotes</title>
+<meta name="description" content="Explore Flow’s per-block market-maker quotes for Uniswap v4. Change a quote, advance a block, and see when a fill expires.">
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css"><script type="module" src="/quote.js"></script>
+</head><body>
+<header><a class="brand" href="/"><img src="/mark.svg" alt="">Flow</a><a href="https://github.com/jaycarson373-tech/Flow">Contract source ↗</a></header>
+<main><section class="intro"><div><small>UNISWAP V4 / MARKET MAKER HOOK</small><h1>Price by<br>the block.</h1><p>The market maker posts a price. Swaps fill at that quote until it expires. Try advancing the block to see the cutoff.</p></div><div class="strip" aria-hidden="true"></div></section>
+<section class="desk" aria-labelledby="desk"><div class="desk-title"><h2 id="desk">Quote simulator</h2><span>Local simulation</span></div>
+<div class="grid"><form id="quote"><label>Direction<select id="side"><option value="forward">Token A → Token B</option><option value="reverse">Token B → Token A</option></select></label>
+<label>Amount in <input id="amount" type="text" inputmode="decimal" value="1" maxlength="40"></label>
+<label>Price · B per A<input id="price" type="text" inputmode="decimal" value="2" maxlength="40"></label>
+<label>Spread · basis points<input id="spread" type="text" inputmode="numeric" value="25" maxlength="4"></label></form>
+<div class="receipt"><div class="statusrow"><small>QUOTED OUTPUT</small><span id="status"></span></div><output id="output" aria-live="polite"></output><p id="detail"></p><div class="blocks" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="actions"><button id="advance">Advance block</button><button id="refresh">Refresh quote</button></div></div></div>
+<p class="note">Both example tokens use 18 decimals. The example quote lasts through two subsequent blocks. Pool inventory and trade settlement are outside this simulation.</p></section></main>
+</body></html>

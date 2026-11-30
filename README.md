@@ -94,3 +94,7 @@ src/libraries/CurrencySettler.sol  settle/take helpers (canonical v4 pattern)
 test/Flow.t.sol                  Foundry tests
 script/DeployFlow.s.sol          CREATE2 deploy with HookMiner
 ```
+
+## Hosted quote simulator
+
+The [Flow web simulator](https://flow-livid-six.vercel.app) runs in the browser. Its arithmetic follows the two integer divisions in the hook using equal-decimal example tokens. Advance blocks to test the example freshness limit or refresh the quote. This frontend does not submit swaps or operate a quoting bot. Vercel serves the public directory.

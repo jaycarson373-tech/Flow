@@ -8,3 +8,5 @@ broadcast/
 package.json
 package-lock.json
 compile.js
+.vercel
+.env*
