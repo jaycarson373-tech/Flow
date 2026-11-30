@@ -1,5 +1,5 @@
 const rpc = "https://rpc.moderato.tempo.xyz";
-const explorer = "https://explore.tempo.xyz";
+const explorer = "https://explore.testnet.tempo.xyz";
 const chain = "0xa5bf";
 const config = await fetch("/moderato.json").then(r => r.json());
 const el = id => document.getElementById(id);
@@ -55,7 +55,7 @@ async function send(action) {
       try { await request("wallet_switchEthereumChain", [{chainId:chain}]); }
       catch (e) {
         if (e.code !== 4902) throw e;
-        await request("wallet_addEthereumChain", [{chainId:chain,chainName:"Tempo Moderato",nativeCurrency:{name:"USD",symbol:"USD",decimals:18},rpcUrls:[rpc],blockExplorerUrls:[explorer]}]);
+        await request("wallet_addEthereumChain", [{chainId:chain,chainName:"Tempo Moderato",nativeCurrency:{name:"USD",symbol:"USD",decimals:6},rpcUrls:[rpc],blockExplorerUrls:[explorer]}]);
       }
     }
     if (await request("eth_chainId") !== chain) throw Error("Switch to Tempo Moderato and try again.");
