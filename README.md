@@ -98,3 +98,11 @@ script/DeployFlow.s.sol          CREATE2 deploy with HookMiner
 ## Hosted quote simulator
 
 The [Flow web simulator](https://flow-livid-six.vercel.app) runs in the browser. Its arithmetic follows the two integer divisions in the hook using equal-decimal example tokens. Advance blocks to test the example freshness limit or refresh the quote. This frontend does not submit swaps or operate a quoting bot. Vercel serves the public directory.
+
+## Public onchain acceptance · Tempo Moderato (42431)
+
+On November 30, 2026 the pinned v4-core PoolManager, Flow hook, two mintable ERC-20 fixtures, PoolSwapTest router and a testnet-only fixed quote desk were deployed as an isolated pool. See [addresses and verified receipts](public/moderato.json). The direct tests compared both wallet and hook inventory deltas in both directions. The public desk refreshes its mock price atomically and accepts exactly one input token. The liquidity, faucet and price are test fixtures. The live web controls use each visitor’s wallet.
+
+To reproduce a new pool: initialize recursive submodules, run `forge test` and `forge build lib/v4-core/src/test/TestERC20.sol testnet/ModeratoDesk.sol`, fund a fresh test-only signer via Tempo’s faucet, then run `python3 scripts/moderato_pool.py --help`. Use a private persistent journal, encrypted keystore and password file. Never repeat an ambiguously broadcast step without checking its recorded hash and sender nonce.
+
+For mainnet: choose the chain and verify its canonical v4 PoolManager and production router; select real currencies and normalize their decimals; cap sizes and losses on both sides; commission independent review and invariant testing of accounting, bounds and withdrawals; separate owner controls from the maker, fund inventory, and operate a price source and quoting service with staleness and inventory alarms. Validate actual router minimum-output enforcement in a mainnet fork before funding. The fixed-price test desk and upstream test router are only for test tokens.
