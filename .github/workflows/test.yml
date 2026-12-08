@@ -13,6 +13,19 @@ jobs:
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@v1
       - name: forge build
-        run: forge build --sizes && forge build testnet/ModeratoDesk.sol lib/v4-core/src/test/TestERC20.sol
-      - name: forge test
+        run: forge build --sizes
+      - name: forge test (unit; fork tests skip without ELYSIUM_RPC)
         run: forge test -vvv
+  quoter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: quoter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
