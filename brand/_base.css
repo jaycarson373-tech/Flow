@@ -1,0 +1,6 @@
+@import url("https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap");
+:root { --bone:#f3eee5; --ink:#17130f; --umber:#1c150f; --sand:#e8dcc8; --ochre:#c27d3a; --muted:#8f8273; }
+html, body { margin:0; overflow:hidden; -webkit-font-smoothing:antialiased; }
+.serif { font-family:"Instrument Serif", Georgia, serif; font-weight:400; }
+.sans { font-family:"Instrument Sans", system-ui, sans-serif; }
+.mono { font-family:"IBM Plex Mono", ui-monospace, monospace; letter-spacing:.14em; text-transform:uppercase; }

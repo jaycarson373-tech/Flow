@@ -1,0 +1,86 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Flow trailer</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+  body { width:1280px; height:720px; background:var(--umber); color:var(--sand); position:relative; }
+  .scene { position:absolute; inset:0; opacity:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .photo { position:absolute; inset:-40px; background:url(../public/img/dune-wide.jpg) 50% 45%/cover; }
+  .shade { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 55%, rgba(28,21,15,.25), rgba(28,21,15,.78)); }
+  .word { position:relative; font-size:300px; line-height:.8; letter-spacing:-.05em; color:var(--bone); }
+  .big { font-size:96px; line-height:.98; letter-spacing:-.03em; margin:0; }
+  .mid { font-size:64px; line-height:1.04; letter-spacing:-.025em; margin:0; }
+  .cap { font-size:15px; color:#a8998a; margin-top:34px; }
+  em { font-style:italic; color:var(--ochre); }
+  .blocks { display:flex; gap:14px; margin-top:56px; }
+  .blk { width:118px; height:118px; border:1px solid rgba(232,220,200,.22); border-radius:10px; display:flex; flex-direction:column; justify-content:space-between; padding:14px; box-sizing:border-box; text-align:left; }
+  .blk .mono { font-size:11px; color:#8f8273; }
+  .blk .serif { font-size:40px; letter-spacing:-.02em; }
+  .blk.on { border-color:var(--ochre); background:rgba(194,125,58,.12); }
+  .rails { display:grid; gap:0; margin-top:44px; width:820px; border-top:1px solid var(--sand); }
+  .rail { display:flex; justify-content:space-between; align-items:baseline; padding:16px 2px; border-bottom:1px solid rgba(232,220,200,.18); opacity:0; }
+  .rail .mono { font-size:13px; color:#a8998a; }
+  .rail .serif { font-size:40px; letter-spacing:-.02em; }
+  .flow-line { display:flex; align-items:center; gap:22px; margin-top:50px; font-size:20px; }
+  .flow-line span { padding:14px 22px; border:1px solid rgba(232,220,200,.25); border-radius:999px; opacity:0; }
+  .flow-line b { color:var(--ochre); font-weight:400; opacity:0; }
+  .end .word { font-size:220px; }
+  .end .photo { opacity:.9; }
+  .credit { position:absolute; bottom:22px; right:28px; font-size:11px; color:rgba(232,220,200,.55); }
+</style></head>
+<body>
+  <section class="scene" id="s1"><div class="photo" id="p1"></div><div class="shade"></div><div class="word serif" id="w1">Flow</div><div class="credit mono">Photo · Rafael Peier / Unsplash</div></section>
+  <section class="scene" id="s2"><p class="big serif">On-chain prices<br>are always <em>late.</em></p><p class="cap mono">A passive pool waits for arbitrage to move it</p></section>
+  <section class="scene" id="s3"><p class="big serif">Flow can be requoted<br>every block.</p>
+    <div class="blocks" id="ticker"></div><p class="cap mono">Elysium · a block every ~0.11 s</p></section>
+  <section class="scene" id="s4"><p class="mid serif">A quote posted in block N<br>fills from block <em>N+1</em>.</p>
+    <div class="blocks"><div class="blk" id="b0"><span class="mono">Block N</span><span class="serif">Quote</span></div><div class="blk" id="b1"><span class="mono">Block N+1</span><span class="serif">Fill</span></div><div class="blk" id="b2"><span class="mono">Block N+2</span><span class="serif">Fill</span></div></div>
+    <p class="cap mono">The maker can’t reprice in the block your swap lands</p></section>
+  <section class="scene" id="s5"><p class="mid serif">Limits written into the contract.</p>
+    <div class="rails">
+      <div class="rail"><span class="mono">Max move</span><span class="serif">0.3% per block</span></div>
+      <div class="rail"><span class="mono">Oracle band</span><span class="serif">3% of Ramses TWAP</span></div>
+      <div class="rail"><span class="mono">Stale quote</span><span class="serif">1% spread, halt at 300 blocks</span></div>
+      <div class="rail"><span class="mono">Spread cap</span><span class="serif">10%</span></div>
+    </div></section>
+  <section class="scene" id="s6"><p class="mid serif">20% of every spread<br>buys and burns <em>$FLOW</em>.</p>
+    <div class="flow-line"><span class="sans">Spread</span><b>→</b><span class="sans">HYPE</span><b>→</b><span class="sans">BurnEngine</span><b>→</b><span class="sans">0x…dEaD</span></div></section>
+  <section class="scene end" id="s7"><div class="photo" id="p7"></div><div class="shade"></div><div class="word serif">Flow</div><p class="cap mono" style="position:relative;color:var(--sand)">Priced every block · HYPE/USDC on Elysium</p></section>
+<script>
+  const D = 22;
+  const scenes = [["s1", 0, 3.4], ["s2", 3.2, 6.6], ["s3", 6.4, 10.2], ["s4", 10.0, 13.8], ["s5", 13.6, 17.6], ["s6", 17.4, 20.0], ["s7", 19.8, 22.2]];
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
+  const ticker = $("ticker");
+  for (let i = 0; i < 6; i++) {
+    const b = document.createElement("div");
+    b.className = "blk";
+    b.innerHTML = '<span class="mono"></span><span class="serif"></span>';
+    ticker.append(b);
+  }
+  window.render = (t) => {
+    for (const [id, a, b] of scenes) {
+      const o = Math.min(ease((t - a) / 0.5), ease((b - t) / 0.5));
+      const el = $(id);
+      el.style.opacity = o.toFixed(3);
+      const k = clamp((t - a) / (b - a));
+      for (const p of el.querySelectorAll(".big, .mid")) p.style.transform = `translateY(${(1 - ease((t - a) / 0.9)) * 26}px)`;
+    }
+    $("p1").style.transform = `scale(${1.02 + 0.06 * clamp(t / 3.4)})`;
+    $("w1").style.opacity = ease((t - 0.6) / 1.2).toFixed(3);
+    $("w1").style.transform = `translateY(${(1 - ease((t - 0.6) / 1.2)) * 30}px)`;
+    $("p7").style.transform = `scale(${1.08 - 0.05 * clamp((t - 19.8) / 2.4)})`;
+    // block ticker: the measured Elysium block time (1,000 blocks in 114 s), with a quote landing each block
+    const step = Math.floor(Math.max(0, t - 6.6) / 0.42);
+    [...ticker.children].forEach((b, i) => {
+      b.children[0].textContent = i === 0 ? "Block N" : "N+" + i;
+      b.children[1].textContent = "+" + (i * 0.114).toFixed(2) + "s";
+      b.classList.toggle("on", i === step % 6);
+    });
+    ["b0", "b1", "b2"].forEach((id, i) => $(id).classList.toggle("on", t > 10.6 + i * 0.8));
+    document.querySelectorAll(".rail").forEach((r, i) => { const e = ease((t - 14.2 - i * 0.45) / 0.6); r.style.opacity = e; r.style.transform = `translateX(${(1 - e) * 24}px)`; });
+    document.querySelectorAll(".flow-line > *").forEach((r, i) => { r.style.opacity = ease((t - 18.0 - i * 0.18) / 0.4); });
+  };
+  window.render(0);
+</script>
+</body></html>
