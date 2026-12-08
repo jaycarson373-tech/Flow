@@ -2,107 +2,113 @@
 
 [![test](https://github.com/jaycarson373-tech/Flow/actions/workflows/test.yml/badge.svg)](https://github.com/jaycarson373-tech/Flow/actions/workflows/test.yml)
 
-A **per-block market-maker-quoted AMM**, built as a Uniswap v4 hook.
+**A per-block, market-maker-quoted AMM on Elysium**, built as a Uniswap v4 hook (a "prop AMM").
 
-Passive AMMs price off stale reserves, so they constantly leak value to arbitrageurs when the real
-price moves ("on-chain prices are always late"). Flow fixes that: a designated market maker posts a
-fresh quote **every block**, and every swap fills against that quote instead of a constant-product
-curve. Any Uniswap v4 router can trade the pool like a normal pool — public liquidity provision is
-turned off, so all depth comes from the market maker's inventory.
+Passive AMMs price off their reserves, so they are always late: the pool moves only when an arbitrageur
+moves it, and LPs pay for the lag. In Flow a market maker posts the price instead, as often as every
+block, and every swap fills at that quote from the maker's inventory. Any v4 router can trade the pool.
+Public liquidity is disabled.
 
-## How it works
+The launch pool is **native HYPE / USDC** on Elysium (chainId 99901, ~0.114 s blocks).
 
-Flow is a v4 hook with `beforeSwap` + `beforeSwapReturnDelta` (the "custom curve" pattern):
+## Safety rails (enforced in `src/Flow.sol`)
 
-1. The market maker calls `setQuote(key, price, spreadBps, maxSize0, maxSize1)` — stamped with the
-   current block number. `price` is token1 per token0 in raw units scaled by `1e18`.
-2. On a swap, `beforeSwap` checks the quote is **fresh** (`block.number ≤ quoteBlock + maxQuoteAge`),
-   computes the output from the quote minus the spread, and makes the hook the counterparty: it
-   `take`s the input currency from the PoolManager and `settle`s the output from inventory, returning
-   a `BeforeSwapDelta` that zeroes out the pool's native curve.
-3. `beforeAddLiquidity` reverts — there is no public LP to pick off.
+The market maker is trusted to quote, but only within these limits:
 
-Exact-input swaps only. The market maker funds depth with `deposit(currency, amount)` and pulls it
-with `withdraw(currency, amount, to)`.
+| Rail | Launch value | Hard cap in code |
+|---|---|---|
+| Next-block commit: a quote posted in block N fills from N+1 | always on | n/a |
+| Max quote move, per block since the previous quote | 0.3% (30 bps) | 10% per block |
+| Normal fills while quote age ≤ `maxQuoteAge` | 30 blocks (~3.4 s) | 1,000 blocks |
+| Stale quote: fills at ≥ `fallbackSpreadBps`, then halts after `staleCutoff` | 1% until 300 blocks (~34 s) | 10% / 100,000 blocks |
+| Oracle band vs Ramses V3 USDC/WHYPE TWAP (`0xD329…EEBc2`) | within 3% of a 10-min TWAP | 20% band, 60 s–1 day window |
+| Maker spread | set per quote | 10% |
+| Protocol share of the spread (to the $FLOW burn) | 20% | 50% |
 
-## Trust model (read this)
+The oracle is read only when a quote is posted, and it fails closed: if `observe` reverts, so does `setQuote`.
+The fee sink can be set exactly once. Protocol fees are kept apart from maker inventory, so the maker can't
+withdraw them. Takers still set `minOut`. `FlowRouter` enforces it, along with a deadline.
 
-This is a **proprietary** AMM. The market maker is trusted to quote honestly: they set the price, so
-they can set a bad one. That is by design — Flow replaces an open passive curve with an accountable
-quoter, the same shape as an RFQ/PropAMM venue. The owner can change the market maker, set
-`maxQuoteAge`, and pause. Takers are protected by the router's own `amountOutMin` slippage check and
-by the freshness bound; they are **not** protected from a malicious market maker, so the market maker
-must be a party the pool's users trust (or a contract with its own constraints).
+## $FLOW flywheel
 
-## Build & test
-
-```sh
-# dependencies (Foundry)
-forge install Uniswap/v4-core Uniswap/v4-periphery foundry-rs/forge-std transmissions11/solmate OpenZeppelin/openzeppelin-contracts
-forge build
-forge test -vvv
-```
-
-(The `lib/` deps are git submodules — a fresh clone needs `git submodule update --init --recursive`
-or the `forge install` line above.)
-
-## Deploy
-
-A v4 hook must live at an address whose low bits encode its permissions, so deployment mines a CREATE2
-salt (`script/DeployFlow.s.sol` uses `HookMiner`).
-
-```sh
-export POOL_MANAGER=0x...        # the v4 PoolManager on your chain
-export MARKET_MAKER=0x...        # the wallet that posts quotes
-export OWNER=0x...               # admin (pause / set MM / set max age)
-export MAX_QUOTE_AGE=2           # a quote is valid this many blocks
-forge script script/DeployFlow.s.sol --rpc-url $RPC --broadcast
-```
-
-Then initialize a pool with Flow as the hook, have the market maker `deposit` inventory and `setQuote`.
-
-## Status
-
-`forge test` runs in CI on every push (`.github/workflows/test.yml`) — **12/12 passing** on Foundry
-1.10.1 against Uniswap v4-core: quote pricing (both directions), preview-matches-fill, and every
-guard (stale quote, exact-output rejected, disabled, paused, per-swap size cap, no public liquidity,
-owner/market-maker access control).
-
-Inventory is held as **ERC-6909 claims** inside the PoolManager (v4 flash accounting). `deposit` and
-`withdraw` convert real tokens to/from claims through the unlock callback; swaps take the input as
-claims and pay the output by burning claims. (An earlier real-token settlement reverted on every
-swap because the PoolManager holds no balance at `beforeSwap` time — the test run caught it.)
-
-**Still not safe for mainnet funds without an audit.** Green tests are necessary, not sufficient, for
-a hook that custodies inventory and prices every swap. Before mainnet:
-
-1. **More tests** — add fuzz/invariant tests for the pricing and inventory math and multi-swap sequences.
-2. **Testnet** — deploy, run a bot that quotes every block, trade it under load.
-3. **Audit** — a professional review of the custom-curve settlement, the raw-unit `price` decimals
-   assumption (a quoting bot must scale for token decimals), freshness bounds, and inventory-drain /
-   griefing paths.
-
-Do not put real funds on an unaudited AMM hook.
+`protocolShareBps` of every fill's spread accrues in **native HYPE** (currency0). A HYPE-in swap pays it from
+the input, and a HYPE-out swap pays it from the spread on the output. Anyone can call
+`collectProtocolFees(native)` to push it to the `BurnEngine`. The engine is reused from Slipstream; only
+an import and its docs changed. It can do one thing: buy $FLOW in its Montra v4 pool and send it to
+`0x…dEaD`. It has no withdraw and no sweep. The operator burns with an explicit `minOut`, capped per run and
+per cooldown. If the operator goes quiet, anyone can run a small burn.
 
 ## Layout
 
 ```
-src/Flow.sol                     the hook
-src/BaseHook.sol                 minimal self-contained v4 hook base
-src/interfaces/IFlow.sol         external interface + Quote struct
-src/libraries/CurrencySettler.sol  settle/take helpers (canonical v4 pattern)
-test/Flow.t.sol                  Foundry tests
-script/DeployFlow.s.sol          CREATE2 deploy with HookMiner
+src/Flow.sol                    the hook: quotes, rails, fills, native HYPE inventory, protocol fees
+src/FlowRouter.sol              exact-input router (native or ERC-20, minOut, deadline), no owner
+src/BurnEngine.sol              buys and burns $FLOW with HYPE (from Slipstream)
+src/libraries/TwapOracle.sol    Uniswap v3 / Ramses V3 TWAP in Flow's price units
+script/DeployFlow.s.sol         mines the hook salt, deploys, initializes HYPE/USDC, sets the rails
+script/ElysiumConfig.sol        Elysium addresses and launch parameters
+test/Flow.t.sol                 unit tests
+test/Flow.fork.t.sol            fork tests against live Elysium
+quoter/                         Node 22 TypeScript quoter (Hyperliquid mid, inventory skew), Railway-ready
+public/                         the site (static, served by Vercel)
+scripts/site-check.mjs          Playwright: screenshots at 1440/768/390, console errors, horizontal scroll
+scripts/e2e-anvil.sh            deploy on an anvil fork and swap through the site's UI, with no keys
+brand/                          launch kit: trailer, X banner/avatar, OG image, X.md
 ```
 
-## Hosted quote simulator
+## Build and test
 
-The [Flow web simulator](https://flow-livid-six.vercel.app) runs in the browser. Its arithmetic follows the two integer divisions in the hook using equal-decimal example tokens. Advance blocks to test the example freshness limit or refresh the quote. This frontend does not submit swaps or operate a quoting bot. Vercel serves the public directory.
+```sh
+git submodule update --init --recursive
+forge build
+forge test                                                   # 48 unit tests (fork suite skips)
+ELYSIUM_RPC=https://rpc.elysium.kinetiq.xyz forge test --mc Fork -vv   # 8 fork tests on live Elysium
+cd quoter && npm ci && npm run typecheck && npm test         # 17 quoter tests
+```
 
-## Public onchain acceptance · Tempo Moderato (42431)
+The fork tests use the real PoolManager, real USDC, the live Ramses TWAP and the live Hyperliquid mid
+(via ffi). One test launches a token through the **real Montra factory** on the fork, routes Flow's
+protocol fees to a BurnEngine and burns it.
 
-On November 30, 2026 the pinned v4-core PoolManager, Flow hook, two mintable ERC-20 fixtures, PoolSwapTest router and a testnet-only fixed quote desk were deployed as an isolated pool. See [addresses and verified receipts](public/moderato.json). The direct tests compared both wallet and hook inventory deltas in both directions. The public desk refreshes its mock price atomically and accepts exactly one input token. The liquidity, faucet and price are test fixtures. The live web controls use each visitor’s wallet.
+## Deploy (Elysium)
 
-To reproduce a new pool: initialize recursive submodules, run `forge test` and `forge build lib/v4-core/src/test/TestERC20.sol testnet/ModeratoDesk.sol`, fund a fresh test-only signer via Tempo’s faucet, then run `python3 scripts/moderato_pool.py --help`. Use a private persistent journal, encrypted keystore and password file. Never repeat an ambiguously broadcast step without checking its recorded hash and sender nonce.
+The deploy script mines a CREATE2 salt so the hook address carries its permission flags
+(`beforeSwap | beforeSwapReturnDelta | beforeAddLiquidity`). It deploys through the canonical deployer
+`0x4e59…956C`, then deploys the router, initializes the pool near the TWAP and applies `defaultConfig()`.
 
-For mainnet: choose the chain and verify its canonical v4 PoolManager and production router; select real currencies and normalize their decimals; cap sizes and losses on both sides; commission independent review and invariant testing of accounting, bounds and withdrawals; separate owner controls from the maker, fund inventory, and operate a price source and quoting service with staleness and inventory alarms. Validate actual router minimum-output enforcement in a mainnet fork before funding. The fixed-price test desk and upstream test router are only for test tokens.
+```sh
+# dry run against a fork: nothing is broadcast and no key is needed
+MARKET_MAKER=0x... forge script script/DeployFlow.s.sol --fork-url https://rpc.elysium.kinetiq.xyz --sender <deployer>
+# real deploy, from an encrypted keystore (never a raw key in env or git)
+MARKET_MAKER=0x... OWNER=<safe> [FLOW_TOKEN=0x... ENGINE_OPERATOR=0x...] \
+  forge script script/DeployFlow.s.sol --rpc-url https://rpc.elysium.kinetiq.xyz --account <keystore> --broadcast
+```
+
+The hook address depends on the deployer, because the deployer is the initial owner and that is part of
+the constructor args. Without `FLOW_TOKEN`, protocol fees accrue in the hook until the owner calls
+`setFeeSink(engine)` once.
+
+## Launch steps
+
+1. (Owner) Launch **$FLOW** on Montra (factory `0x38D3…cD15`). Record the token address.
+2. (Owner) Deploy with `DeployFlow` from a keystore, with `FLOW_TOKEN` set so the BurnEngine is deployed and wired.
+   Use a multisig as `OWNER` and a dedicated hot wallet as `MARKET_MAKER`. Verify the sources.
+3. (Owner) From the maker wallet: `deposit(native, x)` with `msg.value = x`, and `approve` + `deposit(USDC, y)`.
+4. Run the quoter on Railway (`quoter/`). Keep `DRY_RUN` unset for at least a day and compare its
+   `would-post` lines to the Hyperliquid mid. Then set `MM_PRIVATE_KEY` (Railway variables only),
+   `FLOW_HOOK` and `DRY_RUN=false`, with small `MAX_SIZE0/1` caps.
+5. Put the hook, router, pool id, engine and token addresses in `public/elysium.json`. The site's stats and
+   swap card switch on by themselves. Deploy `public/` to Vercel.
+6. Make a small swap in each direction through the site. Then `collectProtocolFees(native)`, and after
+   the engine cooldown `burn(minOut)`. Post the txs (see `brand/X.md`).
+
+## Trust model and status
+
+This is a **proprietary** AMM. One market maker sets the price within the rails above. Users trust it not
+to quote badly inside those limits: a 10% spread is allowed. The owner can pause, replace the maker, tune
+the rails within the hard caps, and set the fee sink once. **Unaudited.** The tests are necessary, not
+sufficient. Get a professional review of the custom-curve settlement, the fee accounting and the oracle
+path before putting in meaningful inventory.
+
+The earlier Tempo Moderato testnet deployment (Nov 30, 2026) ran the pre-Elysium hook. Its fixtures were
+removed in this branch and remain in git history.

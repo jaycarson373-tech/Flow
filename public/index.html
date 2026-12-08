@@ -1,22 +1,213 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f4f1e7"><title>Flow — Block quotes</title>
-<meta name="description" content="Explore Flow’s per-block market-maker quotes for Uniswap v4. Change a quote, advance a block, and see when a fill expires.">
-<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css"><script type="module" src="/quote.js"></script>
-</head><body>
-<header><a class="brand" href="/"><img src="/mark.svg" alt="">Flow</a><a href="https://github.com/jaycarson373-tech/Flow">Contract source ↗</a></header>
-<main><section class="intro"><div><small>UNISWAP V4 / MARKET MAKER HOOK</small><h1>Price by<br>the block.</h1><p>The market maker posts a price. Swaps fill at that quote until it expires. Try advancing the block to see the cutoff.</p></div><div class="strip" aria-hidden="true"></div></section>
-<section class="desk" aria-labelledby="pool-title"><div class="desk-title"><h2 id="pool-title">Testnet pool</h2><span>Tempo Moderato · 42431</span></div>
-<p>Mint the two test tokens, approve one, then swap it against Flow’s maker quote. The desk refreshes the fixed quote in the swap transaction.</p>
-<div class="actions chain-actions"><label>Swap direction<select id="pool-side"><option value="0">1 A → 1.99 B</option><option value="1">1 B → 0.4975 A</option></select></label><button id="pool-mint">Mint test pair</button><button id="pool-approve">Approve 1 A</button><button id="pool-swap">Swap 1 A</button></div>
-<p id="pool-status" role="status"></p><p class="note"><a href="https://explore.testnet.tempo.xyz/tx/0x113683053f8f5f0ff7f8a75f96d964cc7252fb623dcfcd3d7f151e192b232bf4">Verified swap ↗</a> · <a href="https://docs.tempo.xyz/quickstart/faucet">Test gas faucet ↗</a></p></section>
-<script type="module" src="/pool.js"></script>
-<section class="desk" aria-labelledby="desk"><div class="desk-title"><h2 id="desk">Quote simulator</h2><span>Local simulation</span></div>
-<div class="grid"><form id="quote"><label>Direction<select id="side"><option value="forward">Token A → Token B</option><option value="reverse">Token B → Token A</option></select></label>
-<label>Amount in <input id="amount" type="text" inputmode="decimal" value="1" maxlength="40"></label>
-<label>Price · B per A<input id="price" type="text" inputmode="decimal" value="2" maxlength="40"></label>
-<label>Spread · basis points<input id="spread" type="text" inputmode="numeric" value="25" maxlength="4"></label></form>
-<div class="receipt"><div class="statusrow"><small>QUOTED OUTPUT</small><span id="status"></span></div><output id="output" aria-live="polite"></output><p id="detail"></p><div class="blocks" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="actions"><button id="advance">Advance block</button><button id="refresh">Refresh quote</button></div></div></div>
-<p class="note">Both example tokens use 18 decimals. The example quote lasts through two subsequent blocks. Pool inventory and trade settlement are outside this simulation.</p></section></main>
-</body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flow · Priced every block</title>
+<meta name="description" content="Flow is a HYPE/USDC pool on Elysium where a market maker quotes as often as every block and every swap fills at that quote, inside limits written into the contract.">
+<meta name="theme-color" content="#f3eee5">
+<meta property="og:title" content="Flow · Priced every block">
+<meta property="og:description" content="A market maker quotes HYPE/USDC on Elysium, as often as every block. Every swap fills at that quote, inside limits written into the contract.">
+<meta property="og:image" content="/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="preload" as="image" href="/img/dune-wide.jpg" imagesrcset="/img/dune-wide-1000.jpg 1000w, /img/dune-wide.jpg 2000w" imagesizes="100vw">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="/" aria-label="Flow home"><img src="/mark.svg" alt="" width="22" height="22"><span>Flow</span></a>
+    <nav aria-label="Sections">
+      <a href="#pool">Pool</a><a href="#swap">Swap</a><a href="#docs">Docs</a><a href="#faq">FAQ</a>
+    </nav>
+    <button class="btn btn-quiet" id="connect" type="button">Connect</button>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap">
+    <p class="eyebrow reveal">HYPE / USDC &nbsp;·&nbsp; Elysium &nbsp;·&nbsp; Uniswap v4</p>
+    <h1 class="reveal">Priced every block.</h1>
+    <p class="lede reveal">A market maker quotes HYPE/USDC on Elysium, as often as every block, and every swap fills at that quote, inside limits written into the contract.</p>
+    <div class="hero-cta reveal">
+      <a class="btn btn-solid" href="#swap">Swap</a>
+      <a class="btn btn-line" href="#how">How it works</a>
+    </div>
+  </section>
+
+  <figure class="plate">
+    <img src="/img/dune-wide.jpg" srcset="/img/dune-wide-1000.jpg 1000w, /img/dune-wide.jpg 2000w" sizes="100vw" alt="Wind-drawn ripples across a dune, split by a curving shadow" width="2000" height="1125">
+    <figcaption class="wrap">Wind on sand, Wahiba Sands. Photograph by <a href="https://unsplash.com/@rafaelpeier?utm_source=flow&amp;utm_medium=referral">Rafael Peier</a> on <a href="https://unsplash.com/photos/abstract-view-of-desert-sand-dunes-with-shadows-and-ripples-2ZWEDF65AJA?utm_source=flow&amp;utm_medium=referral">Unsplash</a></figcaption>
+  </figure>
+
+  <section class="pool wrap" id="pool" aria-labelledby="pool-h">
+    <div class="sec-head reveal">
+      <p class="eyebrow">01 &nbsp;The pool</p>
+      <h2 id="pool-h">Live, from the chain and the book.</h2>
+      <p class="sec-note"><span class="dot" id="live-dot"></span><span id="live-line">Connecting to Elysium…</span></p>
+    </div>
+    <div class="stats">
+      <div class="stat reveal"><p class="k">Hyperliquid mid</p><p class="v" id="s-mid">—</p><p class="n" id="s-mid-n">HYPE perp, api.hyperliquid.xyz</p></div>
+      <div class="stat reveal"><p class="k">Flow quote</p><p class="v" id="s-quote">—</p><p class="n" id="s-quote-n">Not deployed yet</p></div>
+      <div class="stat reveal"><p class="k">Quote vs mid</p><p class="v" id="s-gap">—</p><p class="n" id="s-gap-n">Basis points</p></div>
+      <div class="stat reveal"><p class="k">Spread</p><p class="v" id="s-spread">—</p><p class="n" id="s-spread-n">Basis points, each side</p></div>
+      <div class="stat reveal"><p class="k">Oracle TWAP</p><p class="v" id="s-twap">—</p><p class="n" id="s-twap-n">Ramses V3, 10 minutes</p></div>
+      <div class="stat reveal"><p class="k">Volume</p><p class="v" id="s-vol">—</p><p class="n" id="s-vol-n">Since launch, both directions</p></div>
+      <div class="stat reveal"><p class="k">Maker spread earned</p><p class="v" id="s-lp">—</p><p class="n" id="s-lp-n">What liquidity has earned</p></div>
+      <div class="stat reveal"><p class="k">$FLOW burned</p><p class="v" id="s-burn">—</p><p class="n" id="s-burn-n">Bought with fees, sent to 0x…dEaD</p></div>
+    </div>
+  </section>
+
+  <section class="word" aria-hidden="true">
+    <span class="word-in" id="wordmark">Flow</span>
+  </section>
+
+  <section class="how wrap" id="how" aria-labelledby="how-h">
+    <div class="sec-head reveal">
+      <p class="eyebrow">02 &nbsp;How it works</p>
+      <h2 id="how-h">A quote, not a curve.</h2>
+    </div>
+    <ol class="steps">
+      <li class="reveal"><span class="num">01</span><h3>Quote</h3><p>The market maker posts a price, a spread and size caps, built from the Hyperliquid mid and skewed toward balancing its inventory.</p></li>
+      <li class="reveal"><span class="num">02</span><h3>Commit</h3><p>A quote posted in one block can only fill from the next block on. The maker can’t reprice against your swap in the block it lands.</p></li>
+      <li class="reveal"><span class="num">03</span><h3>Fill</h3><p>Your swap fills at the quote less the spread, paid from the maker’s inventory. Within the size cap, the price doesn’t move with your size.</p></li>
+      <li class="reveal"><span class="num">04</span><h3>Burn</h3><p>A fixed share of every spread accrues in HYPE. Anyone can push it to the BurnEngine, which buys $FLOW and sends it to the dead address.</p></li>
+    </ol>
+
+    <div class="rails reveal" id="rails">
+      <h3 class="rails-h">The rails, as deployed</h3>
+      <dl class="rail-list">
+        <div><dt>Quote takes effect</dt><dd>The next block</dd></div>
+        <div><dt>Normal fills</dt><dd data-rail="age">Up to 30 blocks after the quote (about 3.4 s)</dd></div>
+        <div><dt>Stale quote</dt><dd data-rail="stale">Blocks 31–300 fill at a 1% minimum spread, then swaps halt</dd></div>
+        <div><dt>Move limit</dt><dd data-rail="move">0.3% per block since the previous quote</dd></div>
+        <div><dt>Oracle band</dt><dd data-rail="band">Within 3% of the Ramses V3 10-minute TWAP</dd></div>
+        <div><dt>Spread cap</dt><dd>10%, fixed in the contract</dd></div>
+        <div><dt>Protocol share</dt><dd data-rail="share">20% of the spread (fixed cap 50%)</dd></div>
+        <div><dt>Fee destination</dt><dd>Set once, to the BurnEngine. It can’t be changed afterwards.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="swap-sec" id="swap" aria-labelledby="swap-h">
+    <div class="wrap swap-grid">
+      <div class="swap-copy reveal">
+        <p class="eyebrow">03 &nbsp;Swap</p>
+        <h2 id="swap-h">Trade the quote.</h2>
+        <p>Exact-input swaps between native HYPE and USDC on Elysium (chain 99901). The output shown is what the contract will pay at the current quote. Your minimum received protects you if the quote moves before your transaction lands.</p>
+        <figure class="swap-photo">
+          <img src="/img/ripples.jpg" alt="Close-up of wind-shaped sand ripples in low light" loading="lazy" width="1800" height="1200">
+          <figcaption>Photograph by <a href="https://unsplash.com/@pedrokummel?utm_source=flow&amp;utm_medium=referral">Pedro Kümmel</a> on <a href="https://unsplash.com/photos/ripples-of-sand-dunes-in-the-desert-Ekfr1mRpo1w?utm_source=flow&amp;utm_medium=referral">Unsplash</a></figcaption>
+        </figure>
+      </div>
+
+      <form class="card reveal" id="swap-form" autocomplete="off" novalidate>
+        <div class="tabs" role="tablist" aria-label="Direction">
+          <button type="button" role="tab" aria-selected="true" data-dir="sell" id="tab-sell">Sell HYPE</button>
+          <button type="button" role="tab" aria-selected="false" data-dir="buy" id="tab-buy">Buy HYPE</button>
+        </div>
+        <label class="field">
+          <span class="field-top"><span>You pay</span><button type="button" class="bal" id="bal-in">Balance —</button></span>
+          <span class="field-row"><input id="amount" inputmode="decimal" placeholder="0.0" aria-label="Amount to pay" maxlength="32"><span class="tok" id="tok-in">HYPE</span></span>
+        </label>
+        <div class="field out">
+          <span class="field-top"><span>You receive</span><span class="bal" id="bal-out">Balance —</span></span>
+          <span class="field-row"><output id="out" aria-live="polite">—</output><span class="tok" id="tok-out">USDC</span></span>
+        </div>
+        <dl class="details">
+          <div><dt>Rate</dt><dd id="d-rate">—</dd></div>
+          <div><dt>Spread</dt><dd id="d-spread">—</dd></div>
+          <div><dt>Quote age</dt><dd id="d-age">—</dd></div>
+          <div><dt>Slippage limit</dt><dd class="slip" role="radiogroup" aria-label="Slippage limit">
+            <button type="button" data-slip="10">0.1%</button><button type="button" data-slip="50" aria-pressed="true">0.5%</button><button type="button" data-slip="100">1%</button></dd></div>
+          <div><dt>Minimum received</dt><dd id="d-min">—</dd></div>
+        </dl>
+        <button class="btn btn-solid btn-wide" id="action" type="submit">Connect wallet</button>
+        <p class="status" id="swap-status" role="status"></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="flywheel wrap" aria-labelledby="fly-h">
+    <div class="fly-grid">
+      <div class="reveal">
+        <p class="eyebrow">04 &nbsp;$FLOW</p>
+        <h2 id="fly-h">The spread pays for the burn.</h2>
+      </div>
+      <div class="fly-copy reveal">
+        <p>$FLOW launches on Montra, Elysium’s token launchpad. Twenty percent of every spread Flow earns accrues in HYPE inside the hook. Anyone can push it to the BurnEngine, which can only buy $FLOW and send it to <code>0x…dEaD</code>. It has no withdraw function. The rest of the spread pays the market maker for carrying inventory.</p>
+        <p class="muted">Until $FLOW is live, fees accrue in the hook. The fee destination is set once and can’t be redirected afterwards.</p>
+      </div>
+    </div>
+    <div class="fly-figs">
+      <div class="reveal"><p class="big" id="f-share">20%</p><p class="k">of each spread goes to the burn</p></div>
+      <div class="reveal"><p class="big" id="f-fees">—</p><p class="k">HYPE accrued, waiting to burn</p></div>
+      <div class="reveal"><p class="big" id="f-burned">—</p><p class="k">$FLOW burned to date</p></div>
+    </div>
+  </section>
+
+  <section class="docs wrap" id="docs" aria-labelledby="docs-h">
+    <div class="sec-head reveal">
+      <p class="eyebrow">05 &nbsp;Docs</p>
+      <h2 id="docs-h">For integrators.</h2>
+    </div>
+    <div class="docs-grid">
+      <div class="doc reveal">
+        <h3>Swapping through any v4 router</h3>
+        <p>Flow is a Uniswap v4 hook. The pool key is native HYPE (<code>address(0)</code>) and USDC, fee 0, tick spacing 1, with the Flow hook. Swaps must be exact-input; exact-output reverts. Call <code>previewSwap(key, zeroForOne, amountIn)</code> for the exact output at the current block. It reverts with the same error the swap would.</p>
+        <h3>Price units</h3>
+        <p>A quote’s <code>price</code> is raw token1 per raw token0, scaled by 1e18. For HYPE (18 decimals) and USDC (6), $58.02 is <code>58020000</code>. Selling HYPE pays <code>amountIn × price / 1e18</code> less the spread.</p>
+        <pre><code>// 1 HYPE in at a $58.02 quote with a 25 bps spread
+out = 1e18 * 58_020_000 / 1e18          // 58.02 USDC
+out = out * (10_000 - 25) / 10_000      // 57.874950 USDC</code></pre>
+        <h3>Reading the pool</h3>
+        <p><code>quoteOf(id)</code> returns the quote filling now, <code>latestQuoteOf(id)</code> the newest posted, <code>configOf(id)</code> the rails and <code>statsOf(id)</code> the cumulative volume, maker spread and protocol fees.</p>
+        <h3>Source</h3>
+        <p><a href="https://github.com/jaycarson373-tech/Flow/blob/elysium/src/Flow.sol">Flow.sol</a>, <a href="https://github.com/jaycarson373-tech/Flow/blob/elysium/src/FlowRouter.sol">FlowRouter.sol</a>, <a href="https://github.com/jaycarson373-tech/Flow/blob/elysium/src/BurnEngine.sol">BurnEngine.sol</a> and the <a href="https://github.com/jaycarson373-tech/Flow/tree/elysium/quoter">quoter</a>.</p>
+      </div>
+      <div class="doc reveal">
+        <h3>Addresses · Elysium 99901</h3>
+        <dl class="addr" id="addr-list"></dl>
+        <p class="muted small">Addresses marked “at launch” are published here when the contracts are deployed.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq wrap" id="faq" aria-labelledby="faq-h">
+    <div class="sec-head reveal">
+      <p class="eyebrow">06 &nbsp;FAQ</p>
+      <h2 id="faq-h">Plain answers.</h2>
+    </div>
+    <div class="qa">
+      <details class="reveal"><summary>Is Flow audited?</summary><p>No. The contracts have unit tests and fork tests against live Elysium, but no professional audit. Treat it as unaudited software and size trades accordingly.</p></details>
+      <details class="reveal"><summary>Who sets the price?</summary><p>A single market maker, named in the contract. It quotes from the Hyperliquid HYPE mid. You are trusting it to quote honestly, within the rails above.</p></details>
+      <details class="reveal"><summary>What stops the maker from giving me a bad price?</summary><p>Four things. Quotes only take effect the block after they’re posted. Each quote can move only 0.3% per block from the previous one. Every quote must sit within 3% of the Ramses V3 TWAP. And your minimum-received limit reverts the swap if the output falls short. The maker can still quote anywhere inside those limits, including a wide spread.</p></details>
+      <details class="reveal"><summary>What happens if the quoter goes down?</summary><p>Thirty blocks (about 3.4 seconds) after the last quote, the pool only fills at a 1% minimum spread. After 300 blocks (about 34 seconds), swaps halt until a fresh quote arrives.</p></details>
+      <details class="reveal"><summary>Can I add liquidity?</summary><p>No. Public liquidity is disabled; every swap fills from the maker’s own inventory. “Maker spread earned” above is what that liquidity has earned.</p></details>
+      <details class="reveal"><summary>Where does the spread go?</summary><p>80% to the market maker and 20% to the BurnEngine, which buys and burns $FLOW. The owner can change the share, but the contract caps it at 50%.</p></details>
+      <details class="reveal"><summary>What can the owner do?</summary><p>Pause swaps, replace the market maker, tune the rails within hard-coded limits, and set the fee destination once. The owner can’t take inventory or fees.</p></details>
+      <details class="reveal"><summary>Is $FLOW live?</summary><p>Not yet. It launches on Montra. This page shows its address and burns once it exists.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p class="foot-word">Flow</p>
+    <div class="foot-cols">
+      <p>A per-block quoted AMM on Uniswap v4, on Elysium.<br><a href="https://github.com/jaycarson373-tech/Flow">Source on GitHub</a></p>
+      <p>Photographs by <a href="https://unsplash.com/@rafaelpeier?utm_source=flow&amp;utm_medium=referral">Rafael Peier</a> and <a href="https://unsplash.com/@pedrokummel?utm_source=flow&amp;utm_medium=referral">Pedro Kümmel</a> on Unsplash, used under the Unsplash License.</p>
+      <p>Unaudited. Prices come from one market maker. Don’t trade what you can’t afford to lose.</p>
+    </div>
+  </div>
+</footer>
+<script type="module" src="/swap.js"></script>
+</body>
+</html>
