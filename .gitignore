@@ -10,3 +10,10 @@ package-lock.json
 compile.js
 .vercel
 .env*
+
+# the quoter is a Node package; keep its manifest, lockfile and env template
+!quoter/package.json
+!quoter/package-lock.json
+!.env.example
+!quoter/.env.example
+quoter/node_modules/

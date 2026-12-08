@@ -1,0 +1,21 @@
+{
+  "name": "flow-quoter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Posts Flow quotes on Elysium from the Hyperliquid HYPE mid, with inventory skew. Dry-run by default.",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "once": "node src/main.ts --once",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "viem": "2.58.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
+  }
+}
